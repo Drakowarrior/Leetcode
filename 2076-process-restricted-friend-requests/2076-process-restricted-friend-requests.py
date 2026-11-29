@@ -1,37 +1,46 @@
-class UnionFind:
-
-	def __init__(self, n: int):
-		self.parent = list(range(n))
-		self.rank = [1] * n
-
-	def find(self, p: int, halving: bool=True) -> int:
-		if p != self.parent[p]:
-			self.parent[p] = self.find(self.parent[p]) 
-		return self.parent[p]
-
-	def union(self, p: int, q: int) -> bool:
-		prt, qrt = self.find(p), self.find(q)
-		if prt == qrt: return False 
-		if self.rank[prt] > self.rank[qrt]: prt, qrt = qrt, prt 
-		self.parent[prt] = qrt
-		self.rank[qrt] += self.rank[prt]
-		return True
-
-
 class Solution:
     def friendRequests(self, n: int, restrictions: List[List[int]], requests: List[List[int]]) -> List[bool]:
-        ans = []
-        uf = UnionFind(n)
-        for u, v in requests: 
-            uu = uf.find(u)
-            vv = uf.find(v)
-            for x, y in restrictions: 
-                xx = uf.find(x)
-                yy = uf.find(y)
-                if uu == xx and vv == yy or uu == yy and vv == xx: 
-                    ans.append(False)
-                    break 
-            else: 
-                ans.append(True)
-                uf.union(u, v)
-        return ans 
+        # Initialize the Union-Find
+        fa = list(range(n))  # fa[i] = i
+        size = [1] * n
+
+        def find(x: int) -> int:
+            if fa[x] != x:
+                fa[x] = find(fa[x])
+            return fa[x]
+
+        # ban[i][x] indicates that the component with representative i
+        # cannot be merged with the component with representative x
+        ban = [set() for _ in range(n)]
+        # Initialize the pairs of components that cannot be merged
+        for x, y in restrictions:
+            ban[x].add(y)
+            ban[y].add(x)  # Bidirectional
+
+        ans = [False] * len(requests)
+        for i, (u, v) in enumerate(requests):
+            # Merge the component with representative u
+            # with the component with representative v
+            u, v = find(u), find(v)
+            if u == v:  # Already merged
+                ans[i] = True
+                continue
+            if v in ban[u]:  # Cannot be merged
+                continue
+
+            # Union by size: always merge the smaller component into the larger one
+            if size[u] > size[v]:
+                u, v = v, u
+
+            # After merging u into v, any component that cannot be merged with u
+            # also cannot be merged with v
+            for x in ban[u]:
+                ban[v].add(x)
+                ban[x].discard(u)  # Remove the old representative
+                ban[x].add(v)  # Add the new representative
+
+            fa[u] = v  # Merge the components in the Union-Find
+            size[v] += size[u]
+            ans[i] = True
+
+        return ans
